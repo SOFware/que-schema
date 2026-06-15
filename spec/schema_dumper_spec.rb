@@ -26,7 +26,11 @@ RSpec.describe QueSchema::SchemaDumper do
         stream.puts "  end"
       end
 
-      private :tables, :table
+      def ignored?(table_name)
+        false
+      end
+
+      private :tables, :table, :ignored?
     end
   end
 
@@ -146,6 +150,31 @@ RSpec.describe QueSchema::SchemaDumper do
     end
   end
 
+  describe "#ignored?" do
+    context "when PostgreSQL" do
+      before { stub_postgresql! }
+
+      it "ignores Que-managed tables so they leave no separator behind" do
+        expect(dumper.send(:ignored?, "que_jobs")).to be true
+      end
+
+      it "delegates non-que tables to super" do
+        expect(dumper.send(:ignored?, "users")).to be false
+      end
+    end
+
+    context "when not PostgreSQL" do
+      before do
+        allow(connection).to receive(:adapter_name).and_return("SQLite")
+        allow(connection).to receive(:respond_to?).with(:adapter_name).and_return(true)
+      end
+
+      it "does not ignore que_* tables" do
+        expect(dumper.send(:ignored?, "que_jobs")).to be false
+      end
+    end
+  end
+
   describe "#foreign_keys" do
     context "when PostgreSQL" do
       before { stub_postgresql! }
@@ -191,9 +220,9 @@ RSpec.describe QueSchema::SchemaDumper do
   end
 
   describe "#functions (private)" do
-    let(:que_fn) { double("function", name: "que_job_notify", to_schema: '  create_function :que_job_notify') }
-    let(:app_fn) { double("function", name: "my_app_function", to_schema: '  create_function :my_app_function') }
-    let(:scheduler_fn) { double("function", name: "que_scheduler_check_job_exists", to_schema: '  create_function :que_scheduler_check_job_exists') }
+    let(:que_fn) { double("function", name: "que_job_notify", to_schema: "  create_function :que_job_notify") }
+    let(:app_fn) { double("function", name: "my_app_function", to_schema: "  create_function :my_app_function") }
+    let(:scheduler_fn) { double("function", name: "que_scheduler_check_job_exists", to_schema: "  create_function :que_scheduler_check_job_exists") }
 
     before do
       stub_postgresql!
@@ -212,8 +241,8 @@ RSpec.describe QueSchema::SchemaDumper do
   end
 
   describe "#triggers (private)" do
-    let(:que_trigger) { double("trigger", name: "que_job_notify", to_schema: '  create_trigger :que_job_notify') }
-    let(:app_trigger) { double("trigger", name: "que_scheduler_prevent_job_deletion_trigger", to_schema: '  create_trigger :que_scheduler_prevent_job_deletion_trigger') }
+    let(:que_trigger) { double("trigger", name: "que_job_notify", to_schema: "  create_trigger :que_job_notify") }
+    let(:app_trigger) { double("trigger", name: "que_scheduler_prevent_job_deletion_trigger", to_schema: "  create_trigger :que_scheduler_prevent_job_deletion_trigger") }
 
     before do
       stub_postgresql!
