@@ -74,4 +74,27 @@ RSpec.describe "QueSchema integration (round-trip)" do
     count = conn.execute("SELECT count(*) AS cnt FROM que_jobs")
     expect((count.first["cnt"] || count.first[:cnt]).to_i).to eq(1)
   end
+
+  it "does not leave stray blank lines where suppressed Que tables sort" do
+    c = conn
+    schema_context = Object.new.extend(QueSchema::SchemaStatements)
+    schema_context.define_singleton_method(:connection) { c }
+    schema_context.que_define_schema(version: 7)
+
+    # App tables bracketing the que_* tables alphabetically, so any separator
+    # left behind by a suppressed Que table lands between real tables.
+    conn.create_table(:apples, force: true) { |t| t.string :name }
+    conn.create_table(:zebras, force: true) { |t| t.string :name }
+
+    stream = StringIO.new
+    ActiveRecord::SchemaDumper.dump(pool, stream)
+    schema_rb = stream.string
+
+    # Rails separates tables with exactly one blank line. A suppressed table
+    # must not leave its inter-table separator behind as consecutive blanks.
+    expect(schema_rb).not_to match(/\n[ \t]*\n[ \t]*\n/)
+  ensure
+    conn.drop_table(:apples, if_exists: true)
+    conn.drop_table(:zebras, if_exists: true)
+  end
 end

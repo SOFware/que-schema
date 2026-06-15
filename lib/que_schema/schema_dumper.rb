@@ -18,6 +18,17 @@ module QueSchema
       super
     end
 
+    # Exclude Que-managed tables from the dump. #table also guards against
+    # emitting their body, but ActiveRecord::SchemaDumper#tables emits an
+    # inter-table separator blank line for every entry in its list — so a
+    # table merely blanked by #table still leaves a stray blank line behind.
+    # Filtering here, before the list is built, keeps the output clean.
+    def ignored?(table_name)
+      return true if postgresql? && que_table?(table_name)
+
+      super
+    end
+
     # Suppress Que-managed tables — Que.migrate! recreates them during
     # schema load via que_define_schema.
     def table(table_name, stream)
